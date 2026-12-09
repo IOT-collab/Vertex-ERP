@@ -11,10 +11,13 @@
     <title>Login - Vertex ERP</title>
     <link href="~/css/Login.css" rel="stylesheet" asp-append-version="true" />
     <link href="~/css/common-ui.css" rel="stylesheet" asp-append-version="true" />
-    <link href="~/css/DiwaliLoginBackground.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/css/SeasonalTheme.css" rel="stylesheet" asp-append-version="true" />
+    <script src="~/js/theme.js" asp-append-version="true"></script>
+    <script src="~/js/winter-scene.js" asp-append-version="true" defer></script>
 </head>
 <body class="vertex-login-page">
     <main class="login-shell">
+        <canvas class="winter-canvas winter-login-art" data-winter-scene="landscape" aria-hidden="true"></canvas>
         <div class="ai-holo-bg" aria-hidden="true">
             <div class="holo-room"></div>
             <div class="holo-assistant">
@@ -38,6 +41,7 @@
                 <img src="~/images/vertex-group-logo.png" alt="Vertex Group" asp-append-version="true" style="aspect-ratio: 3 / 2;" />
             </div>
 
+            <partial name="_SeasonalGreeting" />
             <div class="login-heading">
                 <span class="eyebrow">Enterprise Access</span>
                 <h1 id="loginTitle">Welcome to Vertex ERP</h1>

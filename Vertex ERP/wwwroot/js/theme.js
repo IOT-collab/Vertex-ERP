@@ -2,21 +2,35 @@
     'use strict';
     const root = document.documentElement;
     const user = root.dataset.themeUser;
-    if (!user) return;
-    // v3 starts every existing account on the requested app-wide Diwali theme.
-    // Later, explicit choices saved in v3 continue to be respected.
     const key = 'vertex.theme.v3.' + user;
-    const defaults = { mode: 'diwali', background: '#f3f6fb', surface: '#ffffff', text: '#172033', accent: '#2563eb' };
+    const defaults = { mode: 'auto', background: '#f3f6fb', surface: '#ffffff', text: '#172033', accent: '#2563eb' };
     const standardDark = { background: '#07111f', surface: '#0f172a', text: '#f1f5f9', accent: '#60a5fa' };
-    const diwaliDay = {
-        background: '#fff8eb', surface: '#fffdf7', surfaceSoft: '#f8ecd7', text: '#48211d',
-        textMuted: '#76564d', accent: '#8e2c1c', border: '#ead6b5'
-    };
-    const diwaliNight = {
-        background: '#080e24', surface: '#111a38', surfaceSoft: '#18264a', text: '#fff5dc',
-        textMuted: '#c7c0d4', accent: '#f4b942', border: '#39436b'
-    };
-    const modes = ['auto', 'light', 'dark', 'diwali', 'custom'];
+    const previousKey = 'vertex.theme.v1.' + user;
+    const seasons = [
+        {
+            from: Date.parse('2026-12-01T00:00:00+05:30'), preset: 'winter', mode: 'light',
+            palette: {
+                background: '#eaf3fa', surface: '#fbfdff', surfaceSoft: '#e2eff8', text: '#173047',
+                textMuted: '#49647a', accent: '#185b8b', border: '#bfd5e5'
+            }
+        },
+        {
+            from: Date.parse('2026-12-25T00:00:00+05:30'), preset: 'christmas', mode: 'light',
+            palette: {
+                background: '#eaf2ed', surface: '#fffdfa', surfaceSoft: '#e3efe6', text: '#17362c',
+                textMuted: '#486356', accent: '#216143', border: '#c9dacf'
+            }
+        },
+        {
+            from: Date.parse('2026-12-31T00:00:00+05:30'), preset: 'new-year', mode: 'dark',
+            palette: {
+                background: '#12132a', surface: '#1d203b', surfaceSoft: '#2a2d4c', text: '#fff6df',
+                textMuted: '#d1cce1', accent: '#f2cc75', border: '#444568'
+            }
+        }
+    ];
+    const seasonEnd = Date.parse('2027-01-05T00:00:00+05:30');
+    const modes = ['auto', 'light', 'dark', 'custom'];
     const colors = ['background', 'surface', 'text', 'accent'];
     const normalize = value => {
         const result = { ...defaults };
@@ -24,12 +38,13 @@
         colors.forEach(name => { if (value && /^#[0-9a-f]{6}$/i.test(value[name])) result[name] = value[name]; });
         return result;
     };
-    let preference;
-    try {
-        const saved = localStorage.getItem(key);
-        preference = normalize(JSON.parse(saved));
-    }
-    catch { preference = { ...defaults }; }
+    const readPreference = () => {
+        try {
+            const saved = JSON.parse(localStorage.getItem(key));
+            return normalize(modes.includes(saved?.mode) ? saved : JSON.parse(localStorage.getItem(previousKey)));
+        } catch { return { ...defaults }; }
+    };
+    let preference = user ? readPreference() : defaults;
     const luminance = hex => {
         const rgb = hex.match(/[0-9a-f]{2}/ig).map(x => parseInt(x, 16) / 255)
             .map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
@@ -37,22 +52,16 @@
     };
     const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + .05) / (Math.min(luminance(a), luminance(b)) + .05);
     const apply = () => {
-        // Use India Standard Time so all accounts switch together, regardless of device timezone.
-        const indiaHour = Number(new Intl.DateTimeFormat('en-GB', {
-            timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23'
-        }).format(new Date()));
-        const daytime = indiaHour >= 6 && indiaHour < 17;
-        const standardDaytime = indiaHour >= 6 && indiaHour < 18;
-        const diwaliTime = daytime ? 'day' : 'night';
-        const mode = preference.mode === 'auto'
-            ? (standardDaytime ? 'light' : 'dark')
-            : preference.mode === 'diwali' ? (daytime ? 'light' : 'dark') : preference.mode;
-        const palette = preference.mode === 'custom' ? preference
-            : preference.mode === 'diwali' ? (daytime ? diwaliDay : diwaliNight)
-                : mode === 'light' ? defaults : standardDark;
-        root.dataset.themePreset = preference.mode === 'diwali' ? 'diwali' : 'standard';
-        if (preference.mode === 'diwali') root.dataset.diwaliTime = diwaliTime;
-        else delete root.dataset.diwaliTime;
+        const now = new Date();
+        const season = now < seasonEnd ? seasons.findLast(({ from }) => now >= from) : undefined;
+        root.dataset.themePreset = season?.preset ?? 'standard';
+        if (!user) return;
+
+        const hour = now.getHours();
+        const mode = season?.mode ?? (preference.mode === 'auto'
+            ? (hour >= 6 && hour < 18 ? 'light' : 'dark')
+            : preference.mode);
+        const palette = season?.palette ?? (mode === 'custom' ? preference : mode === 'light' ? defaults : standardDark);
         const dark = luminance(palette.surface) < .18;
         const muted = mode === 'custom' ? palette.text : (palette.textMuted || (dark ? '#a8b3cf' : '#52627a'));
         root.dataset.theme = mode;
@@ -84,9 +93,10 @@
     setInterval(apply, 15000);
     document.addEventListener('visibilitychange', apply);
     window.addEventListener('focus', apply);
+    if (!user) return;
     window.addEventListener('storage', event => {
-        if (event.key !== key && event.key !== null) return;
-        try { preference = normalize(JSON.parse(event.newValue)); } catch { preference = { ...defaults }; }
+        if (event.key !== key && event.key !== previousKey && event.key !== null) return;
+        preference = readPreference();
         apply();
         fillForm();
     });
@@ -106,7 +116,7 @@
             preference = normalize({ ...preference, ...Object.fromEntries(new FormData(form)) });
             apply();
             document.getElementById('theme-custom').disabled = preference.mode !== 'custom';
-            status.textContent = 'Preview — save to keep this theme.';
+            status.textContent = root.dataset.themePreset === "standard" ? "Preview — save to keep this theme." : "Save this preference for after the seasonal theme.";
         });
         form.addEventListener('submit', event => {
             event.preventDefault();
@@ -121,10 +131,10 @@
             } catch { status.textContent = 'Browser storage is unavailable. The preview works, but your theme could not be saved.'; }
         });
         document.getElementById('theme-reset').addEventListener('click', () => {
-            preference = { ...defaults, mode: 'diwali' };
+            preference = { ...defaults };
             apply();
             fillForm();
-            status.textContent = 'Diwali Auto preview — select Save theme to keep it.';
+            status.textContent = 'Auto selected. Save to keep it.';
         });
     });
 })();

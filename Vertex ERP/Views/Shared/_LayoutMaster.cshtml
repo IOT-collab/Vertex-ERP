@@ -18,9 +18,10 @@
     <link href="~/css/ResponsiveEnhancements.css" rel="stylesheet" asp-append-version="true" />
     <link href="~/css/hr-modules.css" rel="stylesheet" asp-append-version="true" />
     <link href="~/css/theme.css" rel="stylesheet" asp-append-version="true" />
-    <link href="~/css/DiwaliTheme.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/css/SeasonalTheme.css" rel="stylesheet" asp-append-version="true" />
     <link href="~/css/ResponsiveGuard.css" rel="stylesheet" asp-append-version="true" />
     <link href="~/css/notification-inbox.css" rel="stylesheet" asp-append-version="true" />
+    <script src="~/js/winter-scene.js" asp-append-version="true" defer></script>
 </head>
 <body class="erp-shell @(ViewData["ManagerWorkspace"] is true ? "manager-workspace-shell" : "") @((User.IsInRole("Employee") || User.IsInRole("User")) ? "employee-self-service-only" : "") @(ViewData["DashboardDesign"] is true ? "dashboard-studio-shell" : "")">
     @{
@@ -84,6 +85,7 @@
 
         <!-- Sidebar Navigation Drawer -->
         <aside class="sidebar">
+            <canvas class="winter-canvas winter-sidebar-art" data-winter-scene="sidebar" aria-hidden="true"></canvas>
             <div class="logo">
                 <a class="erp-logo-link" href="@homeUrl" aria-label="Go to Dashboard">
                     <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
@@ -227,6 +229,7 @@
             <!-- Embedded Nested Page Target Body Canvas Wrapper -->
             <div class="page-content">
                 <partial name="_BackButton" />
+                <partial name="_SeasonalGreeting" />
                 @RenderBody()
             </div>
 
