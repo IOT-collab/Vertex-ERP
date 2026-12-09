@@ -78,7 +78,6 @@
 
 		<BiometricReceiverProject>$(MSBuildProjectDirectory)\..\BiometricReceiver\BiometricReceiver.csproj</BiometricReceiverProject>
 
-		<BiometricReceiverPublishDirectory>$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))BiometricReceiver\</BiometricReceiverPublishDirectory>
 
 		<ErpPublishedSettingsFile>$(MSBuildProjectDirectory)\appsettings.json</ErpPublishedSettingsFile>
 
@@ -124,6 +123,17 @@
          BiometricReceiver resolves its ERP project reference.
          ========================================================== -->
 
+		<PropertyGroup>
+			<BiometricReceiverPublishDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)', 'BiometricReceiver'))</BiometricReceiverPublishDirectory>
+		</PropertyGroup>
+
+		<MSBuild
+		  Projects="$(BiometricReceiverProject)"
+		  Targets="Restore"
+		  RemoveProperties="PublishProfile;PublishProfileFullPath"
+		  Properties="Configuration=$(Configuration);IsBiometricReceiverBundleBuild=true" />
+
+
 		<!-- Remove only the previous receiver bundle. This prevents old,
              nested BiometricReceiver folders from surviving a republish. -->
 		<RemoveDir Directories="$(BiometricReceiverPublishDirectory)"
@@ -132,6 +142,7 @@
 		<MSBuild
 		  Projects="$(BiometricReceiverProject)"
 		  Targets="Publish"
+		  RemoveProperties="PublishProfile;PublishProfileFullPath"
 		  Properties="Configuration=$(Configuration);BuildProjectReferences=false;PublishDir=$(BiometricReceiverPublishDirectory);IsBiometricReceiverBundleBuild=true" />
 
 		<!-- The receiver writes attendance to the exact same database as
