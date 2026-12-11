@@ -1,0 +1,106 @@
+name: Deploy Vertex ERP to Azure VM
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: "Successful Build and package Vertex ERP run ID"
+        required: true
+        type: string
+      commit_sha:
+        description: "Reviewed 40-character commit SHA"
+        required: true
+        type: string
+      maintenance_confirmed:
+        description: "Attendance and schema changes reviewed, brief ERP restart accepted"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: vertex-erp-vm-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: inputs.maintenance_confirmed && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    environment: vertex-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Verify successful build and release branch
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          EXPECTED_SHA: ${{ inputs.commit_sha }}
+          RELEASE_BRANCH: ${{ vars.VERTEX_RELEASE_BRANCH }}
+        run: |
+          [[ "$BUILD_RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::Invalid build run ID."; exit 1; }
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Use a full lowercase commit SHA."; exit 1; }
+          [[ -n "$RELEASE_BRANCH" ]] || { echo "::error::Configure VERTEX_RELEASE_BRANCH."; exit 1; }
+
+          workflow_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vertex-build.yml" --jq .id)
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID")
+
+          jq -e --argjson workflow_id "$workflow_id" --arg branch "$RELEASE_BRANCH" \
+            --arg repo "$GITHUB_REPOSITORY" --arg sha "$EXPECTED_SHA" '
+            .workflow_id == $workflow_id and .event == "push" and
+            .status == "completed" and .conclusion == "success" and
+            .head_branch == $branch and .head_sha == $sha and .head_repository.full_name == $repo
+          ' <<< "$run" >/dev/null || { echo "::error::Build does not match the approved source and commit."; exit 1; }
+
+          attempt=$(jq -er '.run_attempt | numbers' <<< "$run")
+          printf 'artifact=vertex-erp-%s-%s\n' "$EXPECTED_SHA" "$attempt" >> "$GITHUB_OUTPUT"
+          printf 'sha=%s\n' "$EXPECTED_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Download reviewed artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.build_run_id }}
+          name: ${{ steps.release.outputs.artifact }}
+          path: ${{ runner.temp }}/vertex-release
+
+      - name: Verify archive and send to the approved VM deploy script
+        env:
+          EXPECTED_SHA: ${{ steps.release.outputs.sha }}
+          VM_HOST: ${{ vars.VERTEX_VM_HOST }}
+          VM_USER: ${{ vars.VERTEX_VM_USER }}
+          VM_KEY: ${{ secrets.VERTEX_VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VERTEX_VM_KNOWN_HOSTS }}
+        run: |
+          cd "$RUNNER_TEMP/vertex-release"
+          [[ "$(cat COMMIT_SHA)" == "$EXPECTED_SHA" ]]
+          read -r digest filename < SHA256SUMS
+          [[ "$digest" =~ ^[0-9a-f]{64}$ && "$filename" == "vertex-erp.tar.gz" ]]
+          printf '%s  vertex-erp.tar.gz\n' "$digest" | sha256sum --check --strict
+
+          [[ "$VM_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$VM_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ -n "$VM_KEY" && -n "$VM_KNOWN_HOSTS" ]]
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -f -- "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir -- "$ssh_dir"' EXIT
+          printf '%s\n' "$VM_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$VM_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          unset VM_KEY VM_KNOWN_HOSTS
+
+          # VM prerequisite: an administrator installs this reviewed, root-owned script.
+          # Contract: read the archive from stdin; check SHA/digest and stage safely before
+          # changing anything; preserve production config/data/receiver; use only erp-app;
+          # roll back code if health checks fail. No database commands or service restarts
+          # other than erp-app. The SSH account needs sudo permission for this script only.
+          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" -o ConnectTimeout=15 \
+            -i "$ssh_dir/key" "$VM_USER@$VM_HOST" \
+            "sudo -n -- /usr/local/sbin/vertex-erp-deploy $EXPECTED_SHA $digest" < vertex-erp.tar.gz
