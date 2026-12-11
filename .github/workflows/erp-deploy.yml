@@ -1,0 +1,34 @@
+
+name: Vertex ERP Build
+
+on:
+  push:
+    branches:
+      - Sanjeev_0809
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.x'
+
+      - name: Restore ERP dependencies
+        run: dotnet restore "Vertex ERP/Vertex ERP.csproj"
+
+      - name: Restore BiometricReceiver dependencies
+        run: dotnet restore "BiometricReceiver/BiometricReceiver.csproj"
+
+      - name: Build ERP
+        run: dotnet build "Vertex ERP/Vertex ERP.csproj" -c Release
+
+      - name: Publish ERP
+        run: dotnet publish "Vertex ERP/Vertex ERP.csproj" -c Release -o "${{env.DOTNET_ROOT}}/myapp"
