@@ -1,0 +1,201 @@
+html[data-theme-preset="winter"] {
+    --season-ink: #164769;
+    --season-mark: #487fa5;
+    --season-banner: linear-gradient(105deg, #d6e9f6, #f3faff);
+    --season-backdrop:
+        radial-gradient(circle at 22% 28%, #a7d1ec 1px, transparent 2px) 0 0 / 71px 89px,
+        radial-gradient(circle at 65% 60%, #bde9ff 1px, transparent 2px) 0 0 / 113px 139px,
+        radial-gradient(ellipse at 12% 18%, #285779, transparent 49%),
+        linear-gradient(145deg, #10263c, #081420 65%, #183b54);
+}
+
+html[data-theme-preset="christmas"] {
+    --season-ink: #19503a;
+    --season-mark: #a82535;
+    --season-banner: linear-gradient(105deg, #dceee1, #fff4e9);
+    --season-backdrop:
+        radial-gradient(circle at 20% 25%, #e7c28a 1px, transparent 2px) 0 0 / 71px 89px,
+        radial-gradient(ellipse at 12% 18%, #7a2435, transparent 40%),
+        radial-gradient(ellipse at 85% 86%, #1c654a, transparent 44%),
+        linear-gradient(145deg, #17332d, #0c211a);
+}
+
+html[data-theme-preset="new-year"] {
+    --season-ink: #ffdf96;
+    --season-mark: #ffcc66;
+    --season-banner: linear-gradient(105deg, #28244d, #1a203f);
+    --season-backdrop:
+        radial-gradient(circle at 20% 25%, #ffd88e 1px, transparent 2px) 0 0 / 67px 83px,
+        radial-gradient(circle at 65% 60%, #bfb3ff 1px, transparent 2px) 0 0 / 113px 131px,
+        radial-gradient(ellipse at 12% 20%, #573775, transparent 46%),
+        radial-gradient(ellipse at 85% 86%, #393c78, transparent 52%),
+        linear-gradient(145deg, #16142f, #0d1025);
+}
+
+.seasonal-greetings,
+.seasonal-greeting {
+    display: none;
+}
+
+html:is([data-theme-preset="winter"], [data-theme-preset="christmas"], [data-theme-preset="new-year"])
+.seasonal-greetings {
+    display: block;
+    margin: 0 0 1rem;
+}
+
+html[data-theme-preset="winter"] .seasonal-winter,
+html[data-theme-preset="christmas"] .seasonal-christmas,
+html[data-theme-preset="new-year"] .seasonal-new-year {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    margin: 0;
+    padding: .65rem .85rem;
+    border-inline-start: 3px solid var(--season-mark);
+    border-radius: .6rem;
+    background: var(--season-banner);
+    color: var(--season-ink);
+    font-weight: 700;
+}
+
+html:is([data-theme-preset="winter"], [data-theme-preset="christmas"], [data-theme-preset="new-year"])
+.vertex-login-page .login-shell {
+    background: var(--season-backdrop);
+}
+
+html:is([data-theme-preset="winter"], [data-theme-preset="christmas"], [data-theme-preset="new-year"])
+.vertex-login-page .ai-holo-bg,
+html:is([data-theme-preset="winter"], [data-theme-preset="christmas"], [data-theme-preset="new-year"]) .vertex-login-page .login-shell::before {
+    display: none;
+}
+
+.winter-canvas {
+    display: none;
+    pointer-events: none;
+}
+
+html[data-theme-preset="winter"] .winter-canvas {
+    display: block;
+    position: absolute;
+    inline-size: 100%;
+}
+
+html[data-theme-preset="winter"] .seasonal-winter {
+    position: relative;
+    isolation: isolate;
+    justify-content: space-between;
+    min-block-size: clamp(9rem, 17vw, 13rem);
+    overflow: hidden;
+    padding: clamp(1rem, 3vw, 2.5rem);
+    border: 0;
+    border-radius: 1.125rem;
+    background: #17394e;
+    color: #f4fbfe;
+    box-shadow: 0 9px 23px #1b3b5326;
+}
+
+html[data-theme-preset="winter"] .winter-banner-art,
+html[data-theme-preset="winter"] .winter-login-art {
+    inset: 0;
+    block-size: 100%;
+    z-index: -2;
+}
+
+html[data-theme-preset="winter"] .seasonal-winter::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, #0b2437f2, #0b2437bc 37%, #0b243736 70%, transparent);
+    pointer-events: none;
+}
+
+html[data-theme-preset="winter"] .winter-greeting {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    margin: 0;
+    color: inherit !important;
+    font-size: clamp(1.18rem, 2.6vw, 2.3rem);
+    line-height: 1.15;
+    letter-spacing: -.035em;
+}
+
+.winter-greeting > span { color: #b7e8f5; }
+
+.winter-snow-toggle {
+    flex-shrink: 0;
+    padding: .48rem .72rem;
+    border: 1px solid #bde5f0;
+    border-radius: 2rem;
+    background: #e6f7fc;
+    color: #17546c;
+    line-height: 1.25;
+    font-family: inherit;
+    font-size: .78rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.winter-snow-toggle:focus-visible {
+    outline: 3px solid #38aacc;
+    outline-offset: 3px;
+}
+
+html[data-theme][data-theme-preset="winter"] .sidebar {
+    isolation: isolate;
+    background: linear-gradient(160deg, #102a3b, #153c50 65%, #204b5c) !important;
+}
+
+html[data-theme][data-theme-preset="winter"] .sidebar .logo {
+    background: transparent !important;
+    border-color: #31576a !important;
+}
+
+html[data-theme][data-theme-preset="winter"] .sidebar :is(a, .sidebar-close-btn, .logo) {
+    color: #eaf7ff !important;
+}
+
+html[data-theme][data-theme-preset="winter"] .sidebar .sidebar-menu a:is(:hover, :focus-visible) {
+    background: #2a5669 !important;
+    color: #fff !important;
+}
+
+html[data-theme-preset="winter"] .winter-sidebar-art {
+    inset-inline: 0;
+    inset-block-end: 0;
+    block-size: min(14rem, 30%);
+    z-index: -1;
+    opacity: .47;
+}
+
+html[data-theme-preset="winter"] .vertex-login-page .login-shell {
+    background: #17394e;
+}
+
+html[data-theme-preset="winter"] .vertex-login-page .seasonal-winter {
+    min-block-size: auto;
+    padding: .55rem .75rem;
+    background: #dcecfa;
+    color: #154563;
+    border-radius: .65rem;
+    box-shadow: none;
+}
+
+html[data-theme-preset="winter"] .vertex-login-page .winter-greeting {
+    font-size: .95rem;
+    letter-spacing: 0;
+}
+
+html[data-theme-preset="winter"] .vertex-login-page .winter-greeting > span { color: #256280; }
+
+html[data-theme-preset="winter"] .vertex-login-page .winter-banner-art,
+html[data-theme-preset="winter"] .vertex-login-page .seasonal-winter::after {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    html[data-theme-preset="winter"] .seasonal-winter::after {
+        background: linear-gradient(90deg, #0b2437ef, #0b2437a3 65%, #0b24374d);
+    }
+}
