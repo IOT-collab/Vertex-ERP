@@ -24,6 +24,7 @@ namespace VertexERP.Data
 
         public DbSet<WhatsAppDeliveryEvent> WhatsAppDeliveryEvents => Set<WhatsAppDeliveryEvent>();
         public DbSet<WhatsAppTaskNotification> WhatsAppTaskNotifications => Set<WhatsAppTaskNotification>();
+        public DbSet<WhatsAppLeaveEvent> WhatsAppLeaveEvents => Set<WhatsAppLeaveEvent>();
 
         // Task and outbox row are committed by the same EF transaction, in every assignment path.
         private void QueueNewTaskNotifications()
@@ -148,6 +149,7 @@ namespace VertexERP.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<WhatsAppLeaveEvent>().HasIndex(x => x.EventKey).IsUnique();
             modelBuilder.Entity<WhatsAppDeliveryEvent>(entity => {
                 entity.HasIndex(x => x.EventKey).IsUnique();
                 entity.HasIndex(x => new { x.Applied, x.RequestId });

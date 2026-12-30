@@ -1795,6 +1795,7 @@ namespace VertexERP.Controllers
                 }
                 var managerName = await _dbContext.AppUsers.Where(x => x.Id == userId).Select(x => x.FullName).SingleAsync();
                 LeaveApprovalWorkflow.DecideManager(request, normalizedDecision, userId, managerName, note);
+                await WhatsAppLeaveFlow.QueueAfterManagerAsync(_dbContext, request);
                 await _dbContext.SaveChangesAsync();
                 await transaction.CommitAsync();
                 TempData["WorkflowMessage"] = "Manager decision recorded. Request sent to HR for final approval or rejection.";
@@ -1971,6 +1972,8 @@ namespace VertexERP.Controllers
                 }
                 if (!LeaveApprovalWorkflow.DecideFinal(request, decision, userId, note))
                     return BadRequest("Select Approve or Reject and enter a note of at most 500 characters.");
+                if (request.Status != "Pending" && await WhatsAppLeaveFlow.IsWhatsAppRequestAsync(_dbContext, request.Id))
+                    WhatsAppLeaveFlow.QueueStatus(_dbContext, request);
                 await _dbContext.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return RedirectToAction(nameof(WorkflowManagement));
@@ -2042,6 +2045,8 @@ namespace VertexERP.Controllers
                     if (error != null) { TempData["LeaveError"] = error; return RedirectToAction(nameof(EmployeeLeaves)); }
                 }
                 _dbContext.LeaveRequests.Add(request);
+                await _dbContext.SaveChangesAsync();
+                await WhatsAppLeaveFlow.QueueNewErpRequestAsync(_dbContext, request);
                 await _dbContext.SaveChangesAsync();
                 await transaction.CommitAsync();
                 TempData["LeaveMessage"] = facility ? "Extra paid facility request sent to your manager, then HR. Your regular leave balance will not be deducted."

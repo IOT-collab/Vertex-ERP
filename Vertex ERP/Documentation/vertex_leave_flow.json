@@ -1,0 +1,68 @@
+{
+  "version": "7.3",
+  "screens": [
+    {
+      "id": "LEAVE",
+      "title": "Apply Leave",
+      "terminal": true,
+      "success": true,
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "Form",
+            "name": "leave_form",
+            "children": [
+              {
+                "type": "Dropdown",
+                "name": "leave_type",
+                "label": "Leave type",
+                "required": true,
+                "data-source": [
+                  { "id": "EL", "title": "Earned Leave" },
+                  { "id": "CL", "title": "Casual Leave" },
+                  { "id": "EW", "title": "EW" },
+                  { "id": "ML", "title": "ML" },
+                  { "id": "Half Day", "title": "Half Day" },
+                  { "id": "Short Leave", "title": "Short Leave" }
+                ]
+              },
+              { "type": "DatePicker", "name": "from_date", "label": "From date", "required": true },
+              { "type": "DatePicker", "name": "to_date", "label": "To date", "required": true },
+              {
+                "type": "Dropdown",
+                "name": "half_session",
+                "label": "Half day session",
+                "required": false,
+                "data-source": [
+                  { "id": "First", "title": "First half" },
+                  { "id": "Second", "title": "Second half" }
+                ]
+              },
+              { "type": "TextInput", "name": "start_time", "label": "Short leave start (HH:mm)", "required": false },
+              { "type": "TextInput", "name": "end_time", "label": "Short leave end (HH:mm)", "required": false },
+              { "type": "TextArea", "name": "reason", "label": "Reason", "required": true, "max-length": 500 },
+              {
+                "type": "Footer",
+                "label": "Submit request",
+                "on-click-action": {
+                  "name": "complete",
+                  "payload": {
+                    "form_version": "vertex_leave_v1",
+                    "leave_type": "${form.leave_type}",
+                    "from_date": "${form.from_date}",
+                    "to_date": "${form.to_date}",
+                    "half_session": "${form.half_session}",
+                    "start_time": "${form.start_time}",
+                    "end_time": "${form.end_time}",
+                    "reason": "${form.reason}"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

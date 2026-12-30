@@ -135,6 +135,11 @@ builder.Services.AddScoped<Msg91DeliveryInbox>();
 builder.Services.AddScoped<IMsg91DeliveryInbox>(sp => sp.GetRequiredService<Msg91DeliveryInbox>());
 builder.Services.AddScoped<WhatsAppTaskDispatcher>();
 builder.Services.AddHostedService<WhatsAppTaskWorker>();
+builder.Services.Configure<WhatsAppLeaveOptions>(builder.Configuration.GetSection("WhatsAppLeave"));
+builder.Services.AddHttpClient<WhatsAppLeaveSender>(client => client.Timeout = TimeSpan.FromSeconds(30))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+    .RemoveAllLoggers();
+builder.Services.AddHostedService<WhatsAppLeaveWorker>();
 
 
 // ============================================================

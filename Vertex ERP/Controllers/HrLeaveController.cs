@@ -54,7 +54,8 @@ public sealed class HrLeaveController(ApplicationDbContext db):Controller
             ExtraLeaveFacility.SetDetails(request,type,form.HalfDaySession,form.ShortLeaveFrom,form.ShortLeaveTo);
             error=await HrLeaveApplications.ErrorAsync(db,request);
             if(error!=null) { ModelState.AddModelError("",error);return View("Index",await PageAsync(form)); }
-            db.LeaveRequests.Add(request);await db.SaveChangesAsync();await transaction.CommitAsync();
+            db.LeaveRequests.Add(request);await db.SaveChangesAsync();
+            await WhatsAppLeaveFlow.QueueNewErpRequestAsync(db,request);await db.SaveChangesAsync();await transaction.CommitAsync();
             TempData["HrLeaveMessage"]="Leave applied on the employee's behalf and sent to their reporting manager. HR final approval will follow.";
             return RedirectToAction(nameof(Index));
         });
