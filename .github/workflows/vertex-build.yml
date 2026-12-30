@@ -1,0 +1,82 @@
+name: Build and package Vertex ERP
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build web application
+        run: |
+          dotnet restore "Vertex ERP/Vertex ERP.csproj"
+          dotnet build "Vertex ERP/Vertex ERP.csproj" -c Release --no-restore
+
+      - name: Run offline regression checks
+        run: |
+          dotnet run --project tests/AttendanceSyncChecks/AttendanceSyncChecks.csproj -c Release
+          dotnet run --project tests/AttendanceHoursChecks/AttendanceHoursChecks.csproj -c Release
+          node tests/ThemeChecks/theme-checks.cjs
+
+      - name: Publish web package locally on runner
+        if: github.event_name == 'push'
+        run: |
+          dotnet publish "Vertex ERP/Vertex ERP.csproj" -c Release --no-restore \
+            --self-contained false -p:UseAppHost=false -p:IsBiometricReceiverBundleBuild=true \
+            -o "$RUNNER_TEMP/vertex-web"
+          test -s "$RUNNER_TEMP/vertex-web/Vertex ERP.dll"
+
+      - name: Archive web files and record release provenance
+        if: github.event_name == 'push'
+        run: |
+          mkdir -p "$RUNNER_TEMP/vertex-artifact"
+          cd "$RUNNER_TEMP/vertex-artifact"
+
+          # Preserve server-owned settings, runtime data, and the separate receiver.
+          tar -czf vertex-erp.tar.gz \
+            --exclude='appsettings*.json' --exclude='App_Data' \
+            --exclude='./wwwroot/uploads' --exclude='BiometricReceiver' \
+            --exclude='*.pem' --exclude='*.pfx' --exclude='*.key' \
+            --exclude='*.dump' --exclude='*.bak' --exclude='*.sql' \
+            --exclude='.env*' --exclude='web.config' \
+            -C "$RUNNER_TEMP/vertex-web" .
+
+          tar -tzf vertex-erp.tar.gz > "$RUNNER_TEMP/vertex-archive-files.txt"
+          if grep -Ei '(^|/)(appsettings[^/]*\.json|App_Data|BiometricReceiver|uploads|\.env[^/]*|[^/]+\.(pem|pfx|key|dump|bak|sql))(/|$)' \
+            "$RUNNER_TEMP/vertex-archive-files.txt"; then
+            echo "::error::Release archive contains a protected path."
+            exit 1
+          fi
+
+          printf '%s\n' "$GITHUB_SHA" > COMMIT_SHA
+          sha256sum vertex-erp.tar.gz > SHA256SUMS
+
+      - name: Upload release artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vertex-erp-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vertex-artifact/
+          if-no-files-found: error
+          retention-days: 14

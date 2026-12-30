@@ -2,13 +2,19 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const source = fs.readFileSync(path.join(__dirname, '../../Vertex ERP/wwwroot/js/theme.js'), 'utf8');
-for (const layout of ['_Layout.cshtml', '_LayoutMaster.cshtml']) {
-    const markup = fs.readFileSync(path.join(__dirname, '../../Vertex ERP/Views/Shared', layout), 'utf8');
-    assert.ok(markup.includes('~/js/theme.js'), layout + ' must initialize the shared theme');
-    assert.ok(markup.includes('~/css/DiwaliTheme.css'), layout + ' must load the shared Diwali styling');
+const project = path.join(__dirname, '../../Vertex ERP');
+const source = fs.readFileSync(path.join(project, 'wwwroot/js/theme.js'), 'utf8');
+
+for (const view of ['Shared/_Layout.cshtml', 'Shared/_LayoutMaster.cshtml', 'Main/Login.cshtml']) {
+    const markup = fs.readFileSync(path.join(project, 'Views', view), 'utf8');
+    assert.ok(markup.includes('~/js/theme.js'), view + ' must initialize the shared theme');
+    assert.ok(markup.includes('~/css/SeasonalTheme.css'), view + ' must load the seasonal styling');
+    assert.ok(markup.includes('_SeasonalGreeting'), view + ' must render the greeting');
 }
-function run(hour, saved, user = '17', brokenStorage = false, legacySaved = null) {
+
+const currentKey = 'vertex.theme.v3.17';
+const previousKey = 'vertex.theme.v1.17';
+function run(date, saved = {}, { user = '17', brokenStorage = false, hour = 12 } = {}) {
     const properties = {};
     const root = { dataset: { themeUser: user }, style: { setProperty: (key, value) => properties[key] = value } };
     const events = {};
@@ -16,89 +22,86 @@ function run(hour, saved, user = '17', brokenStorage = false, legacySaved = null
     vm.runInNewContext(source, {
         document: { documentElement: root, addEventListener: () => {}, getElementById: () => null },
         window: { addEventListener: (name, handler) => events[name] = handler },
-        Date: class { getHours() { return hour; } },
-        Intl: { DateTimeFormat: class {
-            constructor(_locale, options) {
-                assert.equal(options.timeZone, 'Asia/Kolkata', 'Diwali schedule uses fixed India time');
-            }
-            format() { return String(hour).padStart(2, '0'); }
-        } },
+        Date: class extends Date {
+            constructor() { super(date); }
+            getHours() { return hour; }
+        },
         localStorage: { getItem: key => {
             if (brokenStorage) throw Error();
-            if (key === 'vertex.theme.v3.' + user) return saved;
-            if (key === 'vertex.theme.v2.' + user) return legacySaved;
-            throw Error('Unexpected theme key: ' + key);
+            return saved[key] ?? null;
         } },
         setInterval: handler => tick = handler
     });
-    return { root, properties, events, tick, setHour: value => hour = value };
+    return { root, properties, events, tick, setDate: value => date = value };
 }
-for (const [hour, expected] of [[0, 'dark'], [5, 'dark'], [6, 'light'], [16, 'light'], [17, 'dark'], [18, 'dark'], [23, 'dark']]) {
-    assert.equal(run(hour, null).root.dataset.theme, expected);
+
+const boundaries = [
+    ['2026-11-30T18:29:59.999Z', 'standard'],
+    ['2026-11-30T18:30:00Z', 'winter'],
+    ['2026-12-24T18:29:59.999Z', 'winter'],
+    ['2026-12-24T18:30:00Z', 'christmas'],
+    ['2026-12-30T18:29:59.999Z', 'christmas'],
+    ['2026-12-30T18:30:00Z', 'new-year'],
+    ['2027-01-04T18:29:59.999Z', 'new-year'],
+    ['2027-01-04T18:30:00Z', 'standard'],
+    ['2027-12-25T00:00:00Z', 'standard']
+];
+for (const [date, expected] of boundaries) {
+    assert.equal(run(date).root.dataset.themePreset, expected);
+    const login = run(date, {}, { user: '' });
+    assert.equal(login.root.dataset.themePreset, expected);
+    assert.equal(login.root.dataset.theme, undefined);
 }
-assert.equal(run(16, null).root.dataset.diwaliTime, 'day', 'Marigold lasts until 4:59 PM IST');
-assert.equal(run(17, null).root.dataset.diwaliTime, 'night', 'Fireworks begin at 5:00 PM IST');
-assert.equal(run(12, '{"mode":"dark"}').root.dataset.theme, 'dark');
-assert.equal(run(23, '{"mode":"light"}').root.dataset.theme, 'light');
-const light = run(12, '{"mode":"light"}');
+
+const standard = '2027-01-05T12:00:00Z';
+for (const [hour, expected] of [[0, 'dark'], [5, 'dark'], [6, 'light'], [17, 'light'], [18, 'dark'], [23, 'dark']]) {
+    assert.equal(run(standard, {}, { hour }).root.dataset.theme, expected);
+}
+
+const saved = { [currentKey]: '{"mode":"diwali"}', [previousKey]: '{"mode":"dark"}' };
+const transition = run('2026-12-24T18:29:59Z', saved);
+assert.equal(transition.root.dataset.theme, 'light', 'The winter palette applies across accounts');
+for (const [date, preset, background] of [
+    ['2026-12-24T18:30:00Z', 'christmas', '#eaf2ed'],
+    ['2026-12-30T18:30:00Z', 'new-year', '#12132a'],
+    ['2027-01-04T18:30:00Z', 'standard', '#07111f']
+]) {
+    transition.setDate(date);
+    transition.tick();
+    assert.equal(transition.root.dataset.themePreset, preset);
+    assert.equal(transition.properties['--erp-bg'], background);
+}
+saved[currentKey] = '{"mode":"light"}';
+transition.events.storage({ key: 'vertex.theme.v3.18' });
+assert.equal(transition.root.dataset.theme, 'dark');
+transition.events.storage({ key: currentKey });
+assert.equal(transition.root.dataset.theme, 'light');
+
+const light = run(standard, { [currentKey]: '{"mode":"light"}' });
 for (const token of ['--erp-bg-1', '--erp-bg-2', '--erp-bg-3']) {
-    assert.equal(light.properties[token], '#f3f6fb', 'Legacy dashboard gradients must use the selected background');
+    assert.equal(light.properties[token], '#f3f6fb');
 }
-assert.equal(light.properties['--erp-text-soft'], '#172033');
-assert.equal(light.properties['--erp-glass'], '#ffffff');
-assert.equal(light.properties['--erp-text-muted'], '#52627a');
-const dark = run(12, '{"mode":"dark"}');
-assert.equal(dark.properties['--erp-text-soft'], '#f1f5f9');
-assert.equal(dark.properties['--erp-glass'], '#0f172a');
-const diwaliDay = run(13, null);
-assert.equal(diwaliDay.root.dataset.themePreset, 'diwali');
-assert.equal(diwaliDay.root.dataset.diwaliTime, 'day');
-assert.equal(diwaliDay.root.dataset.theme, 'light');
-assert.equal(diwaliDay.properties['--erp-bg'], '#fff8eb');
-assert.equal(diwaliDay.properties['--erp-surface'], '#fffdf7');
-assert.equal(diwaliDay.properties['--erp-primary'], '#8e2c1c');
-const diwaliNight = run(21, null);
-assert.equal(diwaliNight.root.dataset.themePreset, 'diwali');
-assert.equal(diwaliNight.root.dataset.diwaliTime, 'night');
-assert.equal(diwaliNight.root.dataset.theme, 'dark');
-assert.equal(diwaliNight.properties['--erp-bg'], '#080e24');
-assert.equal(diwaliNight.properties['--erp-surface'], '#111a38');
-assert.equal(diwaliNight.properties['--erp-primary'], '#f4b942');
-assert.equal(run(13, null, '17', false, '{"mode":"auto"}').root.dataset.themePreset, 'diwali',
-    'Existing accounts start with the requested Diwali day/night theme');
-assert.equal(run(13, null, '17', false, '{"mode":"dark"}').root.dataset.themePreset, 'diwali',
-    'Old per-account choices do not block the app-wide Diwali default');
-assert.equal(run(13, '{"mode":"dark"}').root.dataset.theme, 'dark',
-    'A new explicit choice remains respected after the user saves it');
-assert.equal(run(12, 'invalid-json').root.dataset.theme, 'light');
-assert.equal(run(12, null, '17', true).root.dataset.theme, 'light');
-assert.equal(run(12, null, '').root.dataset.theme, undefined);
-const custom = run(12, JSON.stringify({ mode: 'custom', background: '#abcdef', surface: '#123456', text: '#ffffff', accent: 'url(bad)' }));
+const custom = run(standard, { [currentKey]: JSON.stringify({
+    mode: 'custom', background: '#abcdef', surface: '#123456', text: '#ffffff', accent: 'url(bad)'
+}) });
 assert.equal(custom.properties['--erp-bg'], '#abcdef');
 assert.equal(custom.properties['--erp-primary'], '#2563eb');
-const transition = run(17, null);
-transition.setHour(18);
-transition.tick();
-assert.equal(transition.root.dataset.theme, 'dark');
-assert.equal(transition.root.dataset.diwaliTime, 'night');
-assert.equal(transition.properties['--erp-bg'], '#080e24');
-transition.events.storage({ key: 'vertex.theme.v3.18', newValue: '{"mode":"light"}' });
-assert.equal(transition.root.dataset.theme, 'dark');
-transition.events.storage({ key: 'vertex.theme.v3.17', newValue: '{"mode":"light"}' });
-assert.equal(transition.root.dataset.theme, 'light');
-console.log('Theme checks passed: time boundaries, manual modes, custom validation, account isolation, storage failures and live transitions.');
-
-assert.equal(light.root.dataset.themeTone, 'light');
-assert.equal(dark.root.dataset.themeTone, 'dark');
-function relativeLuminance(hex) {
-    const c=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
-    return c[0]*.2126+c[1]*.7152+c[2]*.0722;
-}
-function ratio(a,b) { const x=relativeLuminance(a), y=relativeLuminance(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); }
-for (const palette of [light,dark]) for(const role of ['text','text-muted','danger','success','warning'])
-    assert.ok(ratio(palette.properties['--erp-'+role],palette.properties['--erp-surface'])>=4.5, role+' text must remain readable on the selected surface');
 assert.equal(custom.properties['--erp-danger'], '#ffffff');
-for (const palette of [diwaliDay, diwaliNight]) for (const role of ['text', 'text-muted'])
-    assert.ok(ratio(palette.properties['--erp-' + role], palette.properties['--erp-surface']) >= 4.5,
-        'Diwali ' + palette.root.dataset.diwaliTime + ' ' + role + ' must remain readable on its surface');
-console.log('Palette contrast checks passed for light/dark surfaces, status text and custom palettes.');
+assert.equal(run(standard, { [currentKey]: 'invalid-json' }).root.dataset.theme, 'light');
+assert.equal(run(standard, {}, { brokenStorage: true }).root.dataset.theme, 'light');
+
+function luminance(hex) {
+    const channels = hex.slice(1).match(/../g).map(x => parseInt(x, 16) / 255)
+        .map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4);
+    return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+}
+
+for (const date of ['2026-12-09', '2026-12-25', '2026-12-31', standard]) {
+    const { properties } = run(date);
+    const surface = luminance(properties['--erp-surface']);
+    for (const role of ['text', 'text-muted', 'danger', 'success', 'warning']) {
+        const text = luminance(properties['--erp-' + role]);
+        assert.ok((Math.max(text, surface) + .05) / (Math.min(text, surface) + .05) >= 4.5, role + ' contrast for ' + date);
+    }
+}
+console.log('Seasonal boundaries, login, live transitions, account preferences and contrast passed.');

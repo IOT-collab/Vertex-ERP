@@ -47,11 +47,12 @@
           asp-append-version="true" />
     <link href="~/css/hr-modules.css" rel="stylesheet" asp-append-version="true" />
     <link href="~/css/theme.css" rel="stylesheet" asp-append-version="true" />
-    <link href="~/css/DiwaliTheme.css" rel="stylesheet" asp-append-version="true" />
+    <link href="~/css/SeasonalTheme.css" rel="stylesheet" asp-append-version="true" />
     <link href="~/css/ResponsiveEnhancements.css" rel="stylesheet" asp-append-version="true" />
     <link href="~/css/ResponsiveGuard.css" rel="stylesheet" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <link href="~/css/notification-inbox.css" rel="stylesheet" asp-append-version="true" />
+    <script src="~/js/winter-scene.js" asp-append-version="true" defer></script>
 </head>
 
 <body class="erp-document-shell">
@@ -70,6 +71,7 @@
             <partial name="_BackButton" />
 
             <!-- Page Content -->
+            <partial name="_SeasonalGreeting" />
             @RenderBody()
 
         </main>
